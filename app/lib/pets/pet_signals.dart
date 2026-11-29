@@ -38,10 +38,21 @@ final petAssetBundleProvider = Provider<AssetBundle>((ref) => rootBundle);
 
 /// One pack, loaded once per id: a brought one from its folder, a built-in
 /// one from the assets.
-final petPackProvider = FutureProvider.family<PetPack, String>(
-  (ref, id) =>
-      isUserPet(id) ? ref.watch(petLibraryProvider).load(id) : PetPack.load(id, ref.watch(petAssetBundleProvider)),
-);
+final petPackProvider = FutureProvider.family<PetPack, String>((ref, id) async {
+  if (!isUserPet(id)) return PetPack.load(id, ref.watch(petAssetBundleProvider));
+  final library = ref.watch(petLibraryProvider);
+  // The app-data directory can still be unavailable when the first frame asks for
+  // the chosen pet; reading it once would pin the default until the picker is
+  // opened. Retry a moment instead.
+  for (var attempt = 0; ; attempt++) {
+    try {
+      return await library.load(id);
+    } on Object {
+      if (attempt >= 4) rethrow;
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    }
+  }
+});
 
 /// The brought pets, oldest first, for the picker.
 class UserPetsController extends AsyncNotifier<List<PetPack>> {

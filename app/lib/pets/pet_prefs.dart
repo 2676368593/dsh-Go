@@ -166,9 +166,23 @@ class PetPrefsController extends Notifier<PetPrefs> {
     return const PetPrefs(packExplicit: false);
   }
 
+  /// SharedPreferences, once the plugin channel is actually up: on OHOS the
+  /// platform channel registers a moment after the first frame, and taking the
+  /// defaults then would drop the chosen pet until something is picked again.
+  static Future<SharedPreferences> _openPrefs() async {
+    for (var attempt = 0; ; attempt++) {
+      try {
+        return await SharedPreferences.getInstance();
+      } on Object {
+        if (attempt >= 4) rethrow;
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+      }
+    }
+  }
+
   Future<void> _load() async {
     try {
-      final prefs = await SharedPreferences.getInstance();
+      final prefs = await _openPrefs();
       if (!ref.mounted) return;
       await performanceReady(ref);
       if (!ref.mounted) return;

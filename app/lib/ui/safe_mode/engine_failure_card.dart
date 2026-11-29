@@ -167,10 +167,17 @@ class EngineFailureCard extends ConsumerWidget {
 
   final EdgeInsetsGeometry padding;
 
-  static bool visibleFor(RuntimeStatus status) =>
-      status.failure != null &&
-      !isLocalStartupFailure(status) &&
-      (status.phase == RuntimePhase.error || status.phase == RuntimePhase.installed);
+  static bool visibleFor(RuntimeStatus status) {
+    final failure = status.failure;
+    if (failure == null || isLocalStartupFailure(status)) return false;
+    if (status.phase != RuntimePhase.error && status.phase != RuntimePhase.installed) return false;
+    // A run the system reclaimed and the app never confirmed is also what a plain
+    // close of the app looks like on HarmonyOS. With launch auto-start off nothing
+    // clears that record, so the card would cover the idle state for good; wait for
+    // the second run in a row, the threshold EngineControl.shouldAutoStart holds at.
+    if (failure.kind == FailureKind.killed && failure.causeUnknown && status.strikes < 2) return false;
+    return true;
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
