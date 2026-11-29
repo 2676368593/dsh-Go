@@ -47,10 +47,10 @@ final petPackProvider = FutureProvider.family<PetPack, String>((ref, id) async {
   for (var attempt = 0; ; attempt++) {
     try {
       final pack = await library.load(id);
-      debugPrint("[petdiag] pack $id loaded on attempt $attempt");
+      print("[petdiag] pack $id loaded on attempt $attempt");
       return pack;
     } on Object catch (error) {
-      debugPrint("[petdiag] pack $id attempt $attempt failed: $error");
+      print("[petdiag] pack $id attempt $attempt failed: $error");
       if (attempt >= 4) rethrow;
       await Future<void>.delayed(const Duration(milliseconds: 200));
     }
