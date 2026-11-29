@@ -183,6 +183,7 @@ class PetPrefsController extends Notifier<PetPrefs> {
   Future<void> _load() async {
     try {
       final prefs = await _openPrefs();
+      debugPrint("[petdiag] prefs ready, pack=${prefs.getString(keys.pack)} size=${prefs.getString(keys.size)}");
       if (!ref.mounted) return;
       await performanceReady(ref);
       if (!ref.mounted) return;
@@ -202,6 +203,7 @@ class PetPrefsController extends Notifier<PetPrefs> {
       } on FormatException {
         // A corrupt framing preference cannot change the renderer default.
       }
+      debugPrint("[petdiag] explicit=$explicit -> ${explicit ? pack : defaultPetId}");
       state = PetPrefs(
         packId: explicit
             ? pack!
@@ -219,7 +221,9 @@ class PetPrefsController extends Notifier<PetPrefs> {
         floatY: y,
         loaded: true,
       );
-    } catch (_) {
+    } catch (error, stack) {
+      debugPrint("[petdiag] load failed: $error");
+      debugPrint("$stack");
       // No preferences backend (tests): defaults.
       if (ref.mounted) state = state.copyWith(loaded: true);
     }
