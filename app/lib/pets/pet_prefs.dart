@@ -166,24 +166,9 @@ class PetPrefsController extends Notifier<PetPrefs> {
     return const PetPrefs(packExplicit: false);
   }
 
-  /// SharedPreferences, once the plugin channel is actually up: on OHOS the
-  /// platform channel registers a moment after the first frame, and taking the
-  /// defaults then would drop the chosen pet until something is picked again.
-  static Future<SharedPreferences> _openPrefs() async {
-    for (var attempt = 0; ; attempt++) {
-      try {
-        return await SharedPreferences.getInstance();
-      } on Object {
-        if (attempt >= 4) rethrow;
-        await Future<void>.delayed(const Duration(milliseconds: 200));
-      }
-    }
-  }
-
   Future<void> _load() async {
     try {
-      final prefs = await _openPrefs();
-      debugPrint("[petdiag] prefs ready, pack=${prefs.getString(keys.pack)} size=${prefs.getString(keys.size)}");
+      final prefs = await SharedPreferences.getInstance();
       if (!ref.mounted) return;
       await performanceReady(ref);
       if (!ref.mounted) return;
@@ -203,7 +188,6 @@ class PetPrefsController extends Notifier<PetPrefs> {
       } on FormatException {
         // A corrupt framing preference cannot change the renderer default.
       }
-      debugPrint("[petdiag] explicit=$explicit -> ${explicit ? pack : defaultPetId}");
       state = PetPrefs(
         packId: explicit
             ? pack!
@@ -212,18 +196,16 @@ class PetPrefsController extends Notifier<PetPrefs> {
             : noPetId,
         packExplicit: explicit,
         size: PetSize.fromName(prefs.getString(keys.size)),
-        customHeight: _customHeight(prefs.getDouble(keys.customHeight)),
+        customHeight: _customHeight(_number(prefs, keys.customHeight)),
         quiet: prefs.getBool(keys.quiet) ?? false,
-        position: (prefs.getDouble(keys.position) ?? PetPrefs.defaultPosition).clamp(0.0, 1.0),
+        position: (_number(prefs, keys.position) ?? PetPrefs.defaultPosition).clamp(0.0, 1.0),
         hiddenUntil: hidden == null ? null : DateTime.fromMillisecondsSinceEpoch(hidden),
         overlayRenderer: PetOverlayRenderer.fromName(prefs.getString(keys.renderer)),
         floatZoom: zoom,
         floatY: y,
         loaded: true,
       );
-    } catch (error, stack) {
-      debugPrint("[petdiag] load failed: $error");
-      debugPrint("$stack");
+    } catch (_) {
       // No preferences backend (tests): defaults.
       if (ref.mounted) state = state.copyWith(loaded: true);
     }
@@ -268,6 +250,14 @@ class PetPrefsController extends Notifier<PetPrefs> {
   Future<void> setCustomHeight(double dp) {
     final h = _customHeight(dp);
     return _save((s) => s.copyWith(customHeight: h), (p) => p.setDouble(keys.customHeight, h));
+  }
+
+  /// A stored integer reads as its value: an older write or another platform may
+  /// leave 30 where a double is expected, and a cast there fails the whole load
+  /// (which silently drops the chosen pet).
+  static double? _number(SharedPreferences prefs, String key) {
+    final value = prefs.get(key);
+    return value is num ? value.toDouble() : null;
   }
 
   static double _customHeight(double? dp) =>
